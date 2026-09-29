@@ -1,0 +1,495 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+enum RoleKey {
+  owner
+  admin
+  editor
+  author
+  contributor
+  member
+}
+
+enum MemberStatus {
+  pending
+  active
+  paused
+  canceled
+}
+
+enum PlanInterval {
+  free
+  monthly
+  yearly
+}
+
+enum SubscriptionStatus {
+  inactive
+  trialing
+  active
+  past_due
+  canceled
+  unpaid
+}
+
+enum PostType {
+  post
+  page
+}
+
+enum PostStatus {
+  draft
+  in_review
+  scheduled
+  published
+  archived
+}
+
+enum PostVisibility {
+  public
+  members
+  paid
+}
+
+enum NewsletterStatus {
+  draft
+  queued
+  sending
+  sent
+  failed
+  canceled
+}
+
+enum DeliveryStatus {
+  queued
+  sent
+  delivered
+  bounced
+  complained
+  unsubscribed
+  failed
+}
+
+enum DomainStatus {
+  pending
+  active
+  failed
+}
+
+enum WebhookStatus {
+  received
+  processing
+  processed
+  failed
+}
+
+model User {
+  id               String        @id @default(cuid())
+  email            String        @unique
+  name             String?
+  slug             String?       @unique
+  bio              String?
+  avatarUrl        String?
+  passwordHash     String?
+  emailVerifiedAt  DateTime?
+  createdAt        DateTime      @default(now())
+  updatedAt        DateTime      @updatedAt
+  deletedAt        DateTime?
+  roles            UserRole[]
+  member           Member?
+  author           Author?
+  sessions         Session[]
+  invitationsSent  Invitation[]  @relation("InvitationSender")
+  createdPosts     Post[]        @relation("CreatedPosts")
+  updatedPosts     Post[]        @relation("UpdatedPosts")
+  revisions        PostRevision[] @relation("RevisionEditor")
+  createdNewsletters Newsletter[] @relation("NewsletterCreator")
+  createdMedia     MediaAsset[]  @relation("MediaCreator")
+  auditLogs        AuditLog[]    @relation("AuditActor")
+
+  @@map("users")
+}
+
+model Role {
+  id          String    @id @default(cuid())
+  key         RoleKey   @unique
+  name        String
+  description String?
+  users       UserRole[]
+
+  @@map("roles")
+}
+
+model UserRole {
+  id        String   @id @default(cuid())
+  userId    String
+  roleId    String
+  createdAt DateTime @default(now())
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+  role      Role     @relation(fields: [roleId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, roleId])
+  @@map("user_roles")
+}
+
+model Member {
+  id                  String                @id @default(cuid())
+  userId              String                @unique
+  status              MemberStatus          @default(active)
+  verifiedAt          DateTime?
+  marketingOptIn      Boolean               @default(true)
+  createdAt           DateTime              @default(now())
+  updatedAt           DateTime              @updatedAt
+  deletedAt           DateTime?
+  user                User                  @relation(fields: [userId], references: [id], onDelete: Cascade)
+  labels              MemberLabel[]
+  subscription        Subscription?
+  newsletterRecipients NewsletterRecipient[]
+
+  @@map("members")
+}
+
+model MemberLabel {
+  id        String   @id @default(cuid())
+  memberId  String
+  label     String
+  createdAt DateTime @default(now())
+  member    Member   @relation(fields: [memberId], references: [id], onDelete: Cascade)
+
+  @@unique([memberId, label])
+  @@map("member_labels")
+}
+
+model Subscriber {
+  id             String                @id @default(cuid())
+  email          String                @unique
+  name           String?
+  status         String                @default("active")
+  labels         Json?
+  unsubscribedAt DateTime?
+  createdAt      DateTime              @default(now())
+  updatedAt      DateTime              @updatedAt
+  recipients     NewsletterRecipient[]
+
+  @@map("subscribers")
+}
+
+model Plan {
+  id            String         @id @default(cuid())
+  code          String         @unique
+  name          String
+  interval      PlanInterval
+  priceCents    Int
+  currency      String         @default("usd")
+  active        Boolean        @default(true)
+  createdAt     DateTime       @default(now())
+  updatedAt     DateTime       @updatedAt
+  subscriptions Subscription[]
+
+  @@map("plans")
+}
+
+model Subscription {
+  id                   String             @id @default(cuid())
+  memberId             String             @unique
+  planId               String
+  status               SubscriptionStatus @default(inactive)
+  stripeCustomerId     String?            @unique
+  stripeSubscriptionId String?            @unique
+  currentPeriodEnd     DateTime?
+  cancelAtPeriodEnd    Boolean            @default(false)
+  canceledAt           DateTime?
+  createdAt            DateTime           @default(now())
+  updatedAt            DateTime           @updatedAt
+  deletedAt            DateTime?
+  member               Member             @relation(fields: [memberId], references: [id], onDelete: Cascade)
+  plan                 Plan               @relation(fields: [planId], references: [id])
+
+  @@map("subscriptions")
+}
+
+model Author {
+  id          String       @id @default(cuid())
+  userId      String       @unique
+  displayName String
+  slug        String       @unique
+  bio         String?
+  avatarUrl   String?
+  createdAt   DateTime     @default(now())
+  updatedAt   DateTime     @updatedAt
+  user        User         @relation(fields: [userId], references: [id], onDelete: Cascade)
+  posts       PostAuthor[]
+
+  @@map("authors")
+}
+
+model MediaAsset {
+  id               String    @id @default(cuid())
+  storageKey       String    @unique
+  originalFilename String
+  mimeType         String
+  byteSize         Int
+  width            Int?
+  height           Int?
+  altText          String?
+  metadata         Json?
+  variants         Json?
+  createdById      String?
+  createdAt        DateTime  @default(now())
+  updatedAt        DateTime  @updatedAt
+  deletedAt        DateTime?
+  createdBy        User?     @relation("MediaCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  posts            Post[]    @relation("FeatureImage")
+
+  @@map("media_assets")
+}
+
+model Post {
+  id              String         @id @default(cuid())
+  type            PostType
+  status          PostStatus     @default(draft)
+  visibility      PostVisibility @default(public)
+  title           String
+  slug            String         @unique
+  excerpt         String?
+  contentJson     Json?
+  contentMarkdown String?
+  seoTitle        String?
+  seoDescription  String?
+  canonicalUrl    String?
+  template        String?
+  featured        Boolean        @default(false)
+  publishedAt     DateTime?
+  scheduledFor    DateTime?
+  unpublishAt     DateTime?
+  featureImageId  String?
+  createdById     String?
+  updatedById     String?
+  createdAt       DateTime       @default(now())
+  updatedAt       DateTime       @updatedAt
+  deletedAt       DateTime?
+  featureImage    MediaAsset?    @relation("FeatureImage", fields: [featureImageId], references: [id], onDelete: SetNull)
+  createdBy       User?          @relation("CreatedPosts", fields: [createdById], references: [id], onDelete: SetNull)
+  updatedBy       User?          @relation("UpdatedPosts", fields: [updatedById], references: [id], onDelete: SetNull)
+  revisions       PostRevision[]
+  tags            PostTag[]
+  authors         PostAuthor[]
+  newsletters     Newsletter[]
+
+  @@index([type, status, publishedAt])
+  @@index([status, scheduledFor])
+  @@map("posts")
+}
+
+model PostRevision {
+  id              String         @id @default(cuid())
+  postId          String
+  title           String
+  slug            String
+  excerpt         String?
+  contentJson     Json?
+  contentMarkdown String?
+  status          PostStatus
+  visibility      PostVisibility
+  note            String?
+  editorId        String?
+  createdAt       DateTime       @default(now())
+  post            Post           @relation(fields: [postId], references: [id], onDelete: Cascade)
+  editor          User?          @relation("RevisionEditor", fields: [editorId], references: [id], onDelete: SetNull)
+
+  @@index([postId, createdAt])
+  @@map("post_revisions")
+}
+
+model Tag {
+  id          String    @id @default(cuid())
+  name        String
+  slug        String    @unique
+  description String?
+  createdAt   DateTime  @default(now())
+  updatedAt   DateTime  @updatedAt
+  posts       PostTag[]
+
+  @@map("tags")
+}
+
+model PostTag {
+  postId String
+  tagId  String
+  post   Post   @relation(fields: [postId], references: [id], onDelete: Cascade)
+  tag    Tag    @relation(fields: [tagId], references: [id], onDelete: Cascade)
+
+  @@id([postId, tagId])
+  @@map("post_tags")
+}
+
+model PostAuthor {
+  postId   String
+  authorId String
+  sortOrder Int    @default(0)
+  post     Post    @relation(fields: [postId], references: [id], onDelete: Cascade)
+  author   Author  @relation(fields: [authorId], references: [id], onDelete: Cascade)
+
+  @@id([postId, authorId])
+  @@map("post_authors")
+}
+
+model Newsletter {
+  id           String             @id @default(cuid())
+  sourcePostId String?
+  name         String
+  subject      String
+  previewText  String?
+  htmlSnapshot String
+  textSnapshot String
+  segmentType  String
+  filters      Json?
+  status       NewsletterStatus   @default(draft)
+  queuedAt     DateTime?
+  lockedAt     DateTime?
+  sentAt       DateTime?
+  createdById  String?
+  createdAt    DateTime           @default(now())
+  updatedAt    DateTime           @updatedAt
+  deletedAt    DateTime?
+  sourcePost   Post?              @relation(fields: [sourcePostId], references: [id], onDelete: SetNull)
+  createdBy    User?              @relation("NewsletterCreator", fields: [createdById], references: [id], onDelete: SetNull)
+  recipients   NewsletterRecipient[]
+
+  @@map("newsletters")
+}
+
+model NewsletterRecipient {
+  id              String               @id @default(cuid())
+  newsletterId    String
+  subscriberId    String?
+  memberId        String?
+  email           String
+  segmentSnapshot Json?
+  createdAt       DateTime             @default(now())
+  newsletter      Newsletter           @relation(fields: [newsletterId], references: [id], onDelete: Cascade)
+  subscriber      Subscriber?          @relation(fields: [subscriberId], references: [id], onDelete: SetNull)
+  member          Member?              @relation(fields: [memberId], references: [id], onDelete: SetNull)
+  deliveries      NewsletterDelivery[]
+
+  @@unique([newsletterId, email])
+  @@map("newsletter_recipients")
+}
+
+model NewsletterDelivery {
+  id             String         @id @default(cuid())
+  recipientId    String
+  providerMessageId String?
+  status         DeliveryStatus @default(queued)
+  attempts       Int            @default(0)
+  dedupeKey      String         @unique
+  lastError      String?
+  queuedAt       DateTime       @default(now())
+  sentAt         DateTime?
+  deliveredAt    DateTime?
+  bouncedAt      DateTime?
+  complainedAt   DateTime?
+  unsubscribedAt DateTime?
+  updatedAt      DateTime       @updatedAt
+  recipient      NewsletterRecipient @relation(fields: [recipientId], references: [id], onDelete: Cascade)
+
+  @@map("newsletter_deliveries")
+}
+
+model Setting {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  value     Json
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("settings")
+}
+
+model Domain {
+  id        String       @id @default(cuid())
+  host      String       @unique
+  isPrimary Boolean      @default(false)
+  status    DomainStatus @default(pending)
+  createdAt DateTime     @default(now())
+  updatedAt DateTime     @updatedAt
+
+  @@map("domains")
+}
+
+model Integration {
+  id        String   @id @default(cuid())
+  key       String   @unique
+  enabled   Boolean  @default(false)
+  config    Json?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+
+  @@map("integrations")
+}
+
+model WebhookEvent {
+  id             String        @id @default(cuid())
+  provider       String
+  externalId     String
+  type           String
+  payload        Json
+  signatureValid Boolean       @default(false)
+  status         WebhookStatus @default(received)
+  attempts       Int           @default(0)
+  lastError      String?
+  receivedAt     DateTime      @default(now())
+  processedAt    DateTime?
+
+  @@unique([provider, externalId])
+  @@map("webhook_events")
+}
+
+model AuditLog {
+  id           String   @id @default(cuid())
+  actorId      String?
+  action       String
+  resourceType String
+  resourceId   String
+  requestId    String?
+  diff         Json?
+  createdAt    DateTime @default(now())
+  actor        User?    @relation("AuditActor", fields: [actorId], references: [id], onDelete: SetNull)
+
+  @@index([resourceType, resourceId, createdAt])
+  @@map("audit_logs")
+}
+
+model Session {
+  id        String   @id @default(cuid())
+  userId    String
+  tokenHash String   @unique
+  kind      String   @default("session")
+  expiresAt DateTime
+  lastSeenAt DateTime?
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  user      User     @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@map("sessions")
+}
+
+model Invitation {
+  id          String   @id @default(cuid())
+  email       String
+  roleKey     RoleKey
+  tokenHash   String   @unique
+  expiresAt   DateTime
+  acceptedAt  DateTime?
+  invitedById String?
+  createdAt   DateTime @default(now())
+  invitedBy   User?    @relation("InvitationSender", fields: [invitedById], references: [id], onDelete: SetNull)
+
+  @@map("invitations")
+}
