@@ -48,11 +48,3 @@ Subtle bugs:
 # Suggested Exercises
 - Explain why this page normalizes `scheduledFor` before passing it into the form.
 - Trace where revision data comes from and why it is loaded separately.
-
-# Observed Facts vs Inference
-Observed from code:
-- The page requires staff access, loads a post and its revisions, normalizes values, and renders the editor form plus metadata.
-
-Inference / likely intent:
-- This page is meant to stay thin enough that most editing rules live elsewhere.
-

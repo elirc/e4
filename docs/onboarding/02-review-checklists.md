@@ -1,6 +1,6 @@
 ﻿# Review Checklists
 
-These checklists are written for this repo, but they are intentionally durable enough to reuse in similar Next.js + service-layer applications.
+These checklists are written for this repo. Where a weakness already exists here, it is named with file:line so you can recognize the pattern; the full review is in `astraupskill/06-SOLUTIONS-AND-REVIEW.md`.
 
 ## Business Logic / Services
 
@@ -26,7 +26,9 @@ These checklists are written for this repo, but they are intentionally durable e
 ### Subtle bugs a junior dev might miss
 - Publishing a scheduled post immediately because of timezone or past-date edge cases
 - Updating a post but forgetting to create a new revision
-- Re-queueing a newsletter from a state that should be immutable
+- Re-queueing a newsletter from a state that should be immutable (fixed in the dev branch of `src/server/newsletters/service.ts:129`)
+- Checking permission against the requested value instead of the resolved one: `savePost` checks `input.status` (`src/server/content/service.ts:310`) but stores `resolveScheduledStatus(...)` (`:320`, `:392`)
+- A rule present in the database branch but missing from the dev branch (`getPostBySlug` status filter, newsletter unsubscribe filter)
 
 ## API Routes / Controllers
 
@@ -110,7 +112,8 @@ These checklists are written for this repo, but they are intentionally durable e
 
 ### Subtle bugs a junior dev might miss
 - Creating duplicate newsletter deliveries because `email` normalization differs between call sites
-- Updating a delivery to `sent` even though another worker already processed it
+- Updating a delivery to `sent` even though another worker already processed it (`src/worker/index.ts:30-60` reads, sends, then updates without claiming)
+- Enqueueing external jobs inside a database transaction that may still roll back (`src/server/newsletters/service.ts:213-218`)
 
 ## Auth / Permissions / Security-Sensitive Paths
 
@@ -131,7 +134,9 @@ These checklists are written for this repo, but they are intentionally durable e
 - Is paid access derived from trusted server state or stale client assumptions?
 
 ### Subtle bugs a junior dev might miss
-- Magic-link login creating a weaker role set than the real account should have
+- Magic-link login creating a weaker role set than the real account should have (it does: `src/app/api/auth/magic-link/consume/route.ts:21-27` always issues `roles: ["member"]`, `isPaid: false`)
+- A helper that exists but is never called: `canEditOwnContent` / `canEditAnyContent` in `src/lib/rbac.ts` have no callers, so edits have no ownership check
+- Sessions that cannot be revoked: `getSessionUser` trusts the signed token and never reads the `Session` table
 - Public API route forgetting the same access check the page uses
 
 ## Realtime Or Event-Driven Code
@@ -207,7 +212,8 @@ Observed from code:
 ### Common failure modes
 - Only happy paths are tested
 - Unit tests exist for helpers, but route/service integration risks are untested
-- No tests for demo-mode branching
+- No tests for demo-mode branching (only `tests/runtime-newsletter-state.test.mjs` exercises one dev branch; nothing compares dev and database behavior)
+- A test suite that CI never runs: `npm test` runs Vitest, which ignores the `.mjs` runtime test
 
 ### Good questions to ask
 - What is the easiest way this change could break production behavior without breaking current tests?
@@ -216,5 +222,6 @@ Observed from code:
 
 ### Subtle bugs a junior dev might miss
 - Access control helper is tested, but the route forgot to call it
+- Helper is tested, but production uses a different copy of the rule (`memberHasPaidAccess` vs the `plan.interval` check in `src/server/auth/service.ts:48-50`)
 - State transition helper is tested, but a service bypasses it on one path
 

@@ -22,8 +22,9 @@ Important flow:
 7. audit log is recorded
 
 Observed from code:
-- Queueing behaves differently in demo mode and database mode, but both honor the same high-level idea.
-- Database mode only allows queueing from `draft`.
+- `queueNewsletter` (line 121) branches on `isDatabaseConfigured`. Both branches now allow queueing only from `draft` (dev guard at line 129, database guard at line 166). The dev guard used to accept `queued` too; `astraupskill/03-WORKED-CHANGE.md` walks through that fix.
+- The branches still differ: the database branch selects only subscribers with `unsubscribedAt: null` (lines 170-174); the dev branch queues every `devStore.subscribers` entry, including unsubscribed ones (lines 134-138). Neither branch uses `segmentType`.
+- In dev mode, status and counts are assigned before `await Promise.all(...)` (lines 133-146). If the queue adapter rejects, the newsletter stays `queued` with no audit record and cannot be retried.
 - Recipient and delivery rows are distinct.
 - Dedupe keys are derived by a helper instead of being hand-built at each call site.
 
@@ -40,7 +41,7 @@ Observed from code:
 - Per-recipient upsert:
   good for idempotency and retriable fanout.
 - Queueing inside a transaction for DB work:
-  reasonable, but worth thinking about when queue side effects happen relative to DB commits.
+  the BullMQ jobs are added inside `prisma.$transaction` (lines 213-218). If the transaction rolls back after some jobs were added, those jobs stay in Redis; the worker then finds no delivery row and silently returns. An outbox (enqueue after commit) avoids this.
 
 # Things A Junior Dev Should Notice
 - "Queue campaign" is not just a status update; it expands one campaign into many recipient/delivery records.
@@ -57,7 +58,7 @@ Reviewers should check:
 Subtle bugs:
 - accidentally allowing re-queue from a non-draft state
 - using different email normalization in different places
-- forgetting that unsubscribed users should be excluded
+- forgetting that unsubscribed users should be excluded (the dev branch currently does forget)
 
 # Common Change Scenarios
 - Add segment filters:
@@ -71,11 +72,3 @@ Subtle bugs:
 - Explain why the schema needs both `NewsletterRecipient` and `NewsletterDelivery`.
 - Trace one recipient from queueing to worker processing.
 - Identify one place where a duplicate-send bug could appear if the dedupe key were removed.
-
-# Observed Facts vs Inference
-Observed from code:
-- The service creates draft newsletters, queues draft newsletters, creates recipient rows, creates delivery rows, and enqueues jobs.
-
-Inference / likely intent:
-- The author is aiming for "safe enough" async behavior without introducing a much larger job orchestration system.
-

@@ -1,14 +1,70 @@
 # Worked state fix
 
-Before, dev code used `status !== draft && status !== queued`, then set queued, updated counts, scheduled every subscriber, and audited. Database code already rejected queued.
+## The diff
 
-After, dev code uses the same draft-only guard. First queue still sets status and creates two jobs for two subscribers. A second call throws before mutation and leaves job and audit counts unchanged.
+```
+git diff --no-index astraupskill/snapshots/src-server-newsletters-service.ts.before src/server/newsletters/service.ts
+```
 
-Compare [snapshot](snapshots/src-server-newsletters-service.ts.before) with [current service](../src/server/newsletters/service.ts). The actual test asserts the old divergence is gone.
+produces exactly one changed line:
 
-Diff checkpoint: verify the changed guard is limited to the development branch and does not alter the database transaction.
+```diff
+-    if (newsletter.status !== "draft" && newsletter.status !== "queued") {
++    if (newsletter.status !== "draft") {
+```
 
-The first call still computes the same dedupe keys and recipient count. The second call never reaches Promise.all, so no queue helper runs and no audit record is emitted. This preserves existing error text and makes the source change easy to review.
- That ordering is the meaningful correctness property: the guard precedes all queue and audit side effects.
+That line is `service.ts:129`, inside the development branch. The database branch (`:166`) is untouched; it already rejected anything but `draft`.
 
-The review expands verification without widening the source patch. Separate fixtures now isolate non-draft and missing cases; the successful case also retries in the same fixture. This combines a realistic sequence with independently runnable rejection checks. The test loads the real normalization helper instead of a lookalike key generator.
+## Why such a small change is the right size
+
+The bug was a rule mismatch between two storage modes, not a design flaw in queueing. A minimal patch:
+
+- keeps the existing error text, so nothing that matches on it breaks;
+- keeps first-queue behavior identical: same status, same counts, same dedupe keys, same single audit record;
+- does not touch the transaction, the queue helper or the worker, so the reviewer only has to reason about one predicate.
+
+The larger problems that remain (partial state on queue failure, jobs enqueued inside a transaction) are real, but fixing them belongs in a separate change with its own tests. Mixing them into a parity fix makes both harder to review.
+
+## Behavior before and after
+
+Starting from a draft newsletter with two subscribers:
+
+| Call | Before (snapshot) | After |
+|---|---|---|
+| 1st | status `queued`, 2 jobs, 1 audit | same |
+| 2nd | guard passes again; status reassigned, 2 **more** jobs, 2nd audit | throws `"Only draft newsletters can be queued."`; 0 new jobs, 0 new audits |
+| on `sent` / `failed` | throws | throws |
+
+The second call now stops at `:129-131`, before the assignments at `:133-135`, before `Promise.all` at `:137`, and before `recordAuditLog` at `:148`. That ordering is the correctness property: the guard precedes every side effect.
+
+## How the test pins it
+
+`tests/runtime-newsletter-state.test.mjs:18-24` queues once, asserts the exact two job payloads and one audit record, then calls again and asserts the rejection **and** that `jobs.length` is still 2 and `audits.length` still 1. Asserting only the error message would pass even if a regression moved the guard below the `Promise.all`. Lines 25-27 run fresh fixtures for `queued`, `sent` and `failed` and compare a JSON snapshot of the whole store before and after.
+
+To see the test catch the old bug, temporarily restore the `&& newsletter.status !== "queued"` clause and rerun the command from [04](04-TESTING-AND-DEBUGGING.md). Three of the four tests fail: test 1 on the second call (it resolves instead of rejecting), test 2 on the `queued` row, and test 4 on the retry after a queue failure. Only the missing-ID test still passes. (This was checked by running the suite against a scratch copy with the snapshot swapped in.) Revert afterwards.
+
+## Source excerpt
+
+From [src/server/newsletters/service.ts](../src/server/newsletters/service.ts) (lines 121-135).
+
+```ts
+export async function queueNewsletter(newsletterId: string, actor: SessionUser) {
+  if (!isDatabaseConfigured) {
+    const newsletter = devStore.newsletters.find((entry) => entry.id === newsletterId);
+
+    if (!newsletter) {
+      throw new Error("Newsletter not found.");
+    }
+
+    if (newsletter.status !== "draft") {
+      throw new Error("Only draft newsletters can be queued.");
+    }
+
+    newsletter.status = "queued";
+    newsletter.recipients = devStore.subscribers.length;
+    newsletter.deliveries.queued = devStore.subscribers.length;
+```
+
+## Course navigation
+
+[README](README.md) / [01-CODEBASE-MAP](01-CODEBASE-MAP.md) / [02-CONCEPTS](02-CONCEPTS.md) / [03-WORKED-CHANGE](03-WORKED-CHANGE.md) / [04-TESTING-AND-DEBUGGING](04-TESTING-AND-DEBUGGING.md) / [05-PRACTICE](05-PRACTICE.md) / [06-SOLUTIONS-AND-REVIEW](06-SOLUTIONS-AND-REVIEW.md) / [07-TRACE-LAB](07-TRACE-LAB.md) / [VERIFICATION](VERIFICATION.md)

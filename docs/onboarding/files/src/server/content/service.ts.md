@@ -36,8 +36,13 @@ The file does three major jobs:
 
 Observed from code:
 - Public and admin reads are separated, but still live in one service.
-- Demo mode tries to preserve the same conceptual behavior as database mode.
 - Revision creation is part of the save path, not a separate optional operation.
+- Demo mode and database mode differ in ways that matter:
+  - `getPostBySlug` filters `status: "published"` only in database mode (line 220); the dev branch (lines 210-213) returns drafts too.
+  - On every save of a published post, dev mode resets `publishedAt` to now (line 337); database mode keeps the original (line 416).
+- The publish permission check (line 310) looks at `input.status`. The stored status comes later from `resolveScheduledStatus` (lines 320 and 392), which turns a past-dated `scheduled` into `published`, so a user without `canPublish` can still end up publishing.
+- `savePost` never checks who owns the post being edited; `canEditOwnContent` / `canEditAnyContent` from `src/lib/rbac.ts` are not called anywhere.
+- In database mode the slug collision check (lines 374-385) runs before the transaction opens (line 387), so two concurrent saves can both pick the same slug and the second fails on the `@unique` constraint.
 
 # How It Connects To Other Files
 - Called by home page, post page, admin pages, and API routes.
@@ -89,11 +94,3 @@ Subtle bugs:
 - Trace one save from form submission to audit log creation.
 - Identify which rules are enforced here vs in helper files.
 - Suggest one refactor that could shrink this file without scattering domain logic.
-
-# Observed Facts vs Inference
-Observed from code:
-- The service handles content reads, access checks, slug generation, state resolution, revisions, and audit logging.
-
-Inference / likely intent:
-- This file is acting as the core content "application service," even though the codebase does not use that formal label.
-

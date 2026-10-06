@@ -50,11 +50,3 @@ Subtle bugs:
 # Suggested Exercises
 - Trace one field, like `scheduledFor`, from form input to saved database value.
 - Identify which responsibilities belong here vs in `savePost`.
-
-# Observed Facts vs Inference
-Observed from code:
-- This action validates form input, requires staff access, calls the content service, revalidates, and redirects.
-
-Inference / likely intent:
-- The author wants server actions to be trusted boundaries, not mini-service layers.
-

@@ -12,7 +12,7 @@ This file is small, but important. It teaches how the repo tries to centralize i
 # How It Works
 Observed from code:
 - It derives Redis connection settings from `REDIS_URL`.
-- If Redis is not configured, the queue instance is `null`.
+- If Redis is not configured, the queue instance is `null` and `queueNewsletterDeliveryJob` returns without doing anything (lines 32-34). Callers cannot tell; the newsletter service still marks the campaign `queued`.
 - Delivery jobs are added with:
   - a stable `jobId`
   - retry attempts
@@ -51,11 +51,3 @@ Focus on:
 # Suggested Exercises
 - Explain why `jobId` matters here.
 - Identify what would break if queue names were duplicated as raw strings elsewhere.
-
-# Observed Facts vs Inference
-Observed from code:
-- The file creates a newsletter-delivery queue and enqueues jobs with retries and backoff.
-
-Inference / likely intent:
-- The author wants infrastructure details centralized and boring.
-

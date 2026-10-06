@@ -25,8 +25,10 @@ Important control flow:
 - Route and page guards use `requireSessionUser` or `requireStaffUser` instead of repeating checks.
 
 Observed from code:
-- The JWT-like signed token stores role and paid-access state directly.
-- Session rows are stored only in database-backed mode.
+- The JWT-like signed token stores role and paid-access state directly, valid for 14 days (lines 110-121).
+- Session rows are stored only in database-backed mode (lines 123-131), and `getSessionUser` (lines 136-158) never consults them: it trusts the signed payload. Logout only clears the cookie, and role or subscription changes do not reach an existing session until it expires.
+- Paid access is computed here (and in `src/server/members/service.ts`) from `plan.interval !== "free"`; the tested helper `memberHasPaidAccess` in `src/server/subscriptions/service.ts` uses `planCode` instead and is not called by production code.
+- In dev mode, password login accepts only `owner@example.com` / `owner-demo-password` (lines 70-76).
 - Magic-link creation requires the user to already exist.
 
 # How It Connects To Other Files
@@ -73,12 +75,3 @@ Subtle risks:
 - Trace where `isPaid` comes from and list every place that trusts it.
 - Explain why this file needs both database mode and demo mode.
 - Propose one safer way to avoid drift between token encode and decode logic.
-
-# Observed Facts vs Inference
-Observed from code:
-- The file authenticates by password, issues signed session tokens, reconstructs session state from cookies, and enforces staff-only access.
-
-Inference / likely intent:
-- The author is optimizing for a small internal auth system instead of adopting a larger auth framework.
-- Redirecting in guard helpers is likely a convenience tradeoff for App Router ergonomics.
-

@@ -51,11 +51,3 @@ Subtle bugs:
 # Suggested Exercises
 - Compare how this file derives `isPaid` with how auth service derives it.
 - Decide whether that duplication should remain or be refactored.
-
-# Observed Facts vs Inference
-Observed from code:
-- This service loads member/account information and computes a flattened profile shape for the account page.
-
-Inference / likely intent:
-- The repo prefers pages to render simple, already-shaped account objects rather than relational records.
-

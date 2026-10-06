@@ -14,7 +14,9 @@ Observed from code:
 - The secret comes from `SESSION_SECRET`.
 - Tokens are signed with `HS256`.
 - Verification returns payload data typed at the call site.
-- Raw tokens can be hashed before they are persisted in the `sessions` table.
+- Raw tokens can be hashed before they are persisted in the `sessions` table. `issueSessionToken` writes that hash, but `getSessionUser` never reads it back, so the table cannot be used to revoke a session.
+- `SESSION_SECRET` falls back to the literal `"dev-session-secret-change-me"` (`src/lib/env.ts:13`, and again in the parse-failure fallback at lines 29-36). Nothing refuses to run in production with that default.
+- The same secret signs session, magic-link and unsubscribe tokens; each consumer must check the `purpose` claim (the magic-link and unsubscribe routes do).
 
 # How It Connects To Other Files
 - Used heavily by `src/server/auth/service.ts`.
@@ -51,11 +53,3 @@ Subtle bugs:
 # Suggested Exercises
 - Find two different token use cases in the repo and compare their claim shapes.
 - Explain why `verifyToken<T>()` is helpful but not sufficient by itself.
-
-# Observed Facts vs Inference
-Observed from code:
-- This file signs, verifies, and hashes tokens using a secret from environment configuration.
-
-Inference / likely intent:
-- The author wants all signed-link and session-token behavior to share one cryptographic foundation.
-

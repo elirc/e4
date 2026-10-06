@@ -12,7 +12,7 @@ Observed from code:
 - Loads params and session together.
 - Fetches the post through the content service.
 - Returns 404 if missing.
-- Returns 403 if access is denied.
+- Returns 403 if access is denied. `canAccessPost` checks visibility only, not status; in database mode `getPostBySlug` already excludes unpublished posts, but in dev mode it does not, so drafts are served by this route.
 - Returns `{ post }` JSON if allowed.
 
 # How It Connects To Other Files
@@ -49,11 +49,3 @@ Subtle bugs:
 # Suggested Exercises
 - Compare the branches in this route with the public post page.
 - Decide whether excerpt visibility should always match body visibility.
-
-# Observed Facts vs Inference
-Observed from code:
-- This route fetches a post by slug and enforces access before returning JSON.
-
-Inference / likely intent:
-- The codebase treats API and page reads as two transports over the same domain policy.
-

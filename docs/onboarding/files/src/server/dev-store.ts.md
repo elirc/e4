@@ -19,6 +19,8 @@ Observed from code:
 
 This means the file behaves like a process-local fake database.
 
+Seed details that surprise people: the demo newsletter starts in status `queued` (`src/server/demo-data.ts:157`), so the "Queue" action on the seeded campaign is refused; create a new newsletter to exercise queueing. Subscribers carry `unsubscribedAt`, but the dev branch of `queueNewsletter` ignores it.
+
 # How It Connects To Other Files
 - Read and written by auth, content, newsletters, audit, and subscription-related flows.
 - Paired with `isDatabaseConfigured` checks from `src/lib/env.ts`.
@@ -52,11 +54,3 @@ Subtle bugs:
 # Suggested Exercises
 - Find one service that branches on `isDatabaseConfigured` and compare both paths.
 - List two important things the dev store cannot realistically simulate.
-
-# Observed Facts vs Inference
-Observed from code:
-- This file exports mutable in-memory collections used when the database is not configured.
-
-Inference / likely intent:
-- It exists to keep onboarding and manual testing fast, even before infrastructure is wired up.
-

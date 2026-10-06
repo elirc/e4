@@ -12,7 +12,8 @@ Observed from code:
 - The route expects the `stripe-signature` header.
 - It reads the body as raw text, not parsed JSON.
 - It delegates verification and event processing to `src/server/webhooks/stripe.ts`.
-- It returns 400 on missing signature or processing failure.
+- It returns 400 on missing signature or on *any* thrown error, including database failures inside `processStripeEvent`, and echoes the error message (lines 17-21). Internal failures should be 5xx so the sender retries.
+- No event ID is recorded, although `prisma/schema.prisma` defines a `WebhookEvent` model with `@@unique([provider, externalId])` for exactly that purpose.
 
 # How It Connects To Other Files
 - Uses `verifyStripeWebhook` and `processStripeEvent`.
@@ -48,11 +49,3 @@ Subtle bugs:
 # Suggested Exercises
 - Explain why this route reads `request.text()` instead of `request.json()`.
 - Trace the effect of a `customer.subscription.updated` event from here to paid access logic.
-
-# Observed Facts vs Inference
-Observed from code:
-- This route verifies Stripe signatures and delegates event processing to a service.
-
-Inference / likely intent:
-- The author is trying to preserve a clean "thin route, focused service" boundary even for third-party webhooks.
-

@@ -48,11 +48,3 @@ Subtle bugs:
 # Suggested Exercises
 - Find every file that relies on this helper.
 - Explain why this policy belongs in a helper instead of a page component.
-
-# Observed Facts vs Inference
-Observed from code:
-- This helper decides content visibility based on authentication and paid state.
-
-Inference / likely intent:
-- The repo wants access logic to stay tiny, pure, and reusable.
-

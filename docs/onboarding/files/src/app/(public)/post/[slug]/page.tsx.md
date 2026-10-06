@@ -52,11 +52,3 @@ Subtle bugs:
 # Suggested Exercises
 - Compare this file with `src/app/api/posts/[slug]/route.ts`.
 - Explain what data is still visible when access is denied and whether that seems intentional.
-
-# Observed Facts vs Inference
-Observed from code:
-- The page loads a post by slug and conditionally renders the body based on `canAccessPost`.
-
-Inference / likely intent:
-- The codebase wants public HTML and public JSON reads to use the same access rules.
-

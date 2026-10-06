@@ -14,6 +14,9 @@ This file matters because it reveals what the author considered risky enough to 
 
 # How It Works
 Observed from code:
+- Seven Vitest tests in six `describe` blocks, run by `npm test` (needs `npm install`).
+- A second suite, `tests/runtime-newsletter-state.test.mjs` (4 tests), runs the real newsletter service through `tests/helpers/load-typescript.mjs` with no install: `node --experimental-vm-modules --test tests/runtime-newsletter-state.test.mjs`. Vitest does not run it (`vitest.config.ts` includes only `*.test.ts`).
+- Two of the helpers tested here are not used by production code: `memberHasPaidAccess` (session code computes paid access separately) and `verifyWebhookSignature` (the Stripe route uses the Stripe SDK).
 - The tests focus on pure helpers and small rule functions.
 - They do not try to spin up the full app.
 - The coverage centers on correctness of domain rules rather than UI rendering.
@@ -55,11 +58,3 @@ Subtle bugs:
 # Suggested Exercises
 - Identify one important rule that is tested here but still needs higher-level integration coverage.
 - Add a test idea for demo-mode vs database-mode parity.
-
-# Observed Facts vs Inference
-Observed from code:
-- This file tests helper-level domain rules around publishing, slugs, access, webhook signatures, dedupe keys, and downgrade behavior.
-
-Inference / likely intent:
-- The codebase currently values fast domain tests more than end-to-end coverage.
-

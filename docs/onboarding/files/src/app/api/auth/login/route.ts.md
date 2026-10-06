@@ -50,11 +50,3 @@ Subtle bugs:
 # Suggested Exercises
 - Trace the login flow from this route back to the form and forward to a protected page.
 - Explain why cookie setting belongs here instead of inside `authenticateWithPassword`.
-
-# Observed Facts vs Inference
-Observed from code:
-- This route validates credentials, authenticates via the auth service, issues a session token, and sets the session cookie.
-
-Inference / likely intent:
-- The route is deliberately minimal to keep auth policy centralized elsewhere.
-

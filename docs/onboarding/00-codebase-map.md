@@ -147,7 +147,12 @@ Owns reusable UI pieces.
 Owns schema, migration SQL, and seed logic.
 
 ### `tests`
-Owns fast domain-focused tests.
+Owns two suites:
+- `tests/domain-rules.test.ts`: 7 Vitest tests over pure helpers, run by `npm test` (needs `npm install`).
+- `tests/runtime-newsletter-state.test.mjs`: 4 tests that run the real `queueNewsletter` source through the dependency-free loader `tests/helpers/load-typescript.mjs`. Run with `node --experimental-vm-modules --test tests/runtime-newsletter-state.test.mjs`; Vitest does not pick it up.
+
+### `astraupskill`
+A short course on the newsletter state fix, with exercises that run without an install.
 
 ## How Data Flows Through the App
 
@@ -188,9 +193,10 @@ queue a newsletter from admin
 Observed from code:
 1. Admin page submits `queueNewsletterAction`.
 2. The action calls `queueNewsletter` in `src/server/newsletters/service.ts`.
-3. That service creates or upserts recipient/delivery rows.
-4. It uses `src/server/queues.ts` to enqueue jobs with dedupe keys.
-5. `src/worker/index.ts` consumes the queue and marks deliveries as sent.
+3. Both branches refuse anything but a `draft` newsletter.
+4. Database mode: inside one Prisma transaction, set `queued`, upsert recipient and delivery rows for subscribers with `unsubscribedAt: null`, and enqueue a job per subscriber. Dev mode: set `queued` and counts on the in-memory object, then enqueue a job for every dev subscriber (unsubscribed ones included).
+5. `src/server/queues.ts` adds BullMQ jobs with `jobId` = dedupe key, or silently does nothing when `REDIS_URL` is unset.
+6. `src/worker/index.ts` consumes the queue and marks deliveries as sent. Nothing marks the newsletter itself as sent.
 
 ### Auth flow
 Example:
@@ -215,6 +221,7 @@ Why this matters:
 Observed from code:
 - Public post page checks `canAccessPost`.
 - Public post API route also checks `canAccessPost`.
+- `canAccessPost` checks visibility, not status. Status filtering lives in `getPostBySlug`, and only its database branch applies it.
 
 Why this matters:
 - UI-only gating would be a security bug.
@@ -242,7 +249,8 @@ Why this matters:
 - Be careful when changing session payload shape. `issueSessionToken` and `getSessionUser` must stay aligned.
 - Be careful when changing publish states. State transitions, revision creation, and UI affordances need to agree.
 - Be careful when changing newsletter delivery behavior. Queue dedupe and delivery status updates are easy places to create double-send bugs.
-- Be careful with the demo fallback. It is convenient, but it can hide missing production behavior if you only test locally without a database.
+- Be careful with the demo fallback. It is convenient, but it can hide missing production behavior if you only test locally without a database. Known drift today: dev `getPostBySlug` returns drafts, dev newsletter queueing ignores unsubscribes, and dev saves reset `publishedAt`.
+- Do not assume the `Session` table protects anything. Sessions are stateless signed tokens; the table is written but never read.
 
 ## Big Picture Risks / Complexity Hotspots
 

@@ -52,11 +52,3 @@ Check:
 # Suggested Exercises
 - Trace the search query from the form to the content service.
 - Explain why this page does not enforce access gating itself for each post card.
-
-# Observed Facts vs Inference
-Observed from code:
-- The homepage loads session state and public posts on the server and renders a search-capable landing page.
-
-Inference / likely intent:
-- This file is meant to be a readable example of the repo's preferred page composition style.
-

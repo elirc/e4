@@ -22,6 +22,8 @@ Observed from code:
 
 The main invariant is that the worker should not blindly process any row it sees; it first checks current delivery state.
 
+Gaps visible in the code: the check-then-send-then-update sequence (lines 30-60) does not claim the row first, so two concurrent jobs for the same row could both send (the BullMQ `jobId` makes that unlikely but not impossible after a retry); nothing ever sets a delivery to `failed`, increments `attempts` on failure, or moves the newsletter itself to `sent`. `sendEmail` is a stub that only logs (`src/server/email/provider.ts`).
+
 # How It Connects To Other Files
 - Consumes jobs produced by `src/server/queues.ts`.
 - Relies on data created by `src/server/newsletters/service.ts`.
@@ -59,11 +61,3 @@ Subtle bugs:
 # Suggested Exercises
 - Explain why the worker fetches by dedupe key instead of sending directly from job payload only.
 - Propose one improvement to the error path without changing the core architecture.
-
-# Observed Facts vs Inference
-Observed from code:
-- The worker processes newsletter-delivery jobs and marks rows as sent after email provider success.
-
-Inference / likely intent:
-- This is a minimal but real async boundary, with room for more production-grade failure tracking later.
-

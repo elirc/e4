@@ -139,6 +139,7 @@ Read:
 - `src/server/webhooks/stripe.ts`
 - `src/app/api/webhooks/stripe/route.ts`
 - `tests/domain-rules.test.ts`
+- `tests/runtime-newsletter-state.test.mjs` and `tests/helpers/load-typescript.mjs`
 
 Why this stage is last:
 - These files are easier to interpret once the main request flows are already familiar.
@@ -154,7 +155,7 @@ Checkpoint:
 Suggested tracing exercises:
 - Trace one permission check from session creation to a protected page or API route.
 - Trace one webhook event from HTTP entry to subscription update.
-- Read the tests and explain which important rules are still not covered.
+- Read the tests and explain which important rules are still not covered. Then run `node --experimental-vm-modules --test tests/runtime-newsletter-state.test.mjs` (no install needed) and expect 4 passing tests.
 
 ## Good "Second Pass" Files
 Once the main flow makes sense, revisit:

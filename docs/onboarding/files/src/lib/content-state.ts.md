@@ -48,11 +48,3 @@ Subtle bugs:
 # Suggested Exercises
 - Draw the state graph from this file.
 - Find where the service uses both transition checking and status resolution.
-
-# Observed Facts vs Inference
-Observed from code:
-- This file defines explicit allowed transitions and resolves scheduled content in the past to published.
-
-Inference / likely intent:
-- The author wants editorial workflow rules to remain reviewable in one place.
-

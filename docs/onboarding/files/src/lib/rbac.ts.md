@@ -16,6 +16,7 @@ It teaches how a small set of composable permission predicates can keep route an
 Observed from code:
 - Each predicate is just a thin wrapper over `hasAnyRole`.
 - The role lists are hard-coded in the helper, not read dynamically from config.
+- Only `canPublish` (in `src/server/content/service.ts:310`) and `isStaff` (in `requireStaffUser`, `src/server/auth/service.ts:173`) are called by application code. `canEditAnyContent`, `canEditOwnContent` and `isOwner` have no callers, so no ownership rule is enforced on edits today.
 
 # How It Connects To Other Files
 - Used by `src/server/auth/service.ts`.
@@ -49,11 +50,3 @@ Subtle bugs:
 # Suggested Exercises
 - List which helpers are used in the auth service vs content service.
 - Identify one place where ownership-aware rules might need more implementation work.
-
-# Observed Facts vs Inference
-Observed from code:
-- This file centralizes role predicates used by services and route guards.
-
-Inference / likely intent:
-- The codebase wants permission decisions to read like policy, not array-matching boilerplate.
-

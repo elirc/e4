@@ -48,11 +48,3 @@ Subtle bugs:
 # Suggested Exercises
 - Compare this action file with the posts action file. What is similar and what is different?
 - Explain why queueing deserves its own action instead of sharing the create action.
-
-# Observed Facts vs Inference
-Observed from code:
-- This file validates newsletter admin form input, requires staff access, and calls newsletter service methods.
-
-Inference / likely intent:
-- The action pattern is intentionally consistent across admin mutation flows.
-

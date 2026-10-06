@@ -12,7 +12,7 @@ Observed from code:
 - Reads `token` from the query string.
 - Verifies the token via `verifyToken`.
 - Checks `purpose === "magic-link"` and requires `sub` and `email`.
-- Issues a session token and writes the session cookie.
+- Issues a session token with a fixed `roles: ["member"]` and `isPaid: false` (lines 21-27), regardless of the account's real roles or subscription, and writes the session cookie. A paid member signing in this way loses paid access; a staff user loses staff access.
 - Redirects to `/admin` on success or `/login` on failure.
 
 # How It Connects To Other Files
@@ -50,11 +50,3 @@ Subtle bugs:
 # Suggested Exercises
 - Compare this route's session issuance with the password login route.
 - Explain why a "valid token" is not the same thing as an "authorized login token."
-
-# Observed Facts vs Inference
-Observed from code:
-- This route verifies a magic-link token, checks its purpose, issues a session cookie, and redirects.
-
-Inference / likely intent:
-- The current implementation prioritizes a simple magic-link flow, but role reconstruction may still be maturing.
-

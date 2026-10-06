@@ -54,11 +54,3 @@ Subtle bugs:
 # Suggested Exercises
 - List the internal fields affected by Stripe updates.
 - Explain one risk of assuming webhook events arrive in order.
-
-# Observed Facts vs Inference
-Observed from code:
-- This file verifies Stripe signatures and updates local subscriptions for certain subscription events.
-
-Inference / likely intent:
-- Billing support is still partial; this adapter looks like a foundation rather than a complete billing subsystem.
-
